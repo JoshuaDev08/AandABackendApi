@@ -61,4 +61,10 @@ class Location extends Model
     {
         return $this->hasMany(Booking::class);
     }
+
+
+    public function attractions(): HasMany
+    {
+        return $this->hasMany(Attraction::class);
+    }
 }

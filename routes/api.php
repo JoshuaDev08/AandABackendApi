@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\RoomController;
 use App\Http\Controllers\Api\V1\LocationMediaController;
 use App\Http\Controllers\Api\V1\PricingController;
 use App\Http\Controllers\Api\V1\AvailabilityController;
+use App\Http\Controllers\Api\V1\AttractionController;
 
 Route::get('/health', [HealthController::class, 'index']);
 
@@ -19,8 +20,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::get('/locations', [LocationController::class, 'index'])
         ->name('locations.index');
 
-    Route::get('/locations/{location}', [LocationController::class, 'show'])
-        ->name('locations.show');
+    Route::get(
+        '/locations/{location:slug}',
+        [LocationController::class, 'show']
+    )->name('locations.show');
 
     Route::get(
         '/locations/{location:slug}/rooms',
@@ -45,6 +48,21 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/user', fn(Request $request) => $request->user());
     });
+
+    Route::get('/attractions', [
+        AttractionController::class,
+        'index',
+    ]);
+
+    Route::get('/locations/{location}/attractions', [
+        AttractionController::class,
+        'byLocation',
+    ]);
+
+    Route::get('/locations/{location}/attractions/{attraction}', [
+        AttractionController::class,
+        'show',
+    ]);
 
     Route::middleware([
         'auth:sanctum',
