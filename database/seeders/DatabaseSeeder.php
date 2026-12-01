@@ -10,6 +10,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             LocationSeeder::class,
+            RoomTypeSeeder::class,
             AmenitySeeder::class,
             AttractionSeeder::class,
         ]);

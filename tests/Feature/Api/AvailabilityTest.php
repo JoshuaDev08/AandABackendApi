@@ -67,14 +67,16 @@ function searchRooms(
     int $adults = 2,
     int $children = 0,
     string $checkIn = '2026-11-05',
-    string $checkOut = '2026-11-08'
+    string $checkOut = '2026-11-08',
+    int $rooms = 1
 ): array {
     return $service->search(
         $locationId,
         $checkIn,
         $checkOut,
         $adults,
-        $children
+        $children,
+        $rooms
     );
 }
 
@@ -88,6 +90,31 @@ it('returns an available room with pricing', function () {
         ->and($result['results'][0]['available_units'])->toBe(1)
         ->and($result['results'][0]['pricing']['total'])
         ->toBe('10500.00');
+});
+
+it('only returns room types with enough available units', function () {
+    $result = searchRooms(
+        $this->availability,
+        $this->location->id,
+        rooms: 2
+    );
+
+    expect($result['total_room_types'])->toBe(0);
+
+    Room::factory()->create([
+        'room_type_id' => $this->roomType->id,
+        'room_number' => '102',
+        'status' => RoomStatus::AVAILABLE,
+    ]);
+
+    $result = searchRooms(
+        $this->availability,
+        $this->location->id,
+        rooms: 2
+    );
+
+    expect($result['total_room_types'])->toBe(1)
+        ->and($result['results'][0]['available_units'])->toBe(2);
 });
 
 it('excludes a room blocked during the requested stay', function () {
@@ -176,18 +203,23 @@ it('does not expose rooms from another location', function () {
 });
 
 it('returns the standardized API response', function () {
+    $checkIn = now()->addDays(5)->toDateString();
+    $checkOut = now()->addDays(8)->toDateString();
+
     $response = $this->postJson(
         '/api/v1/availability/search',
         [
             'location_id' => $this->location->id,
-            'check_in' => '2026-11-05',
-            'check_out' => '2026-11-08',
+            'check_in' => $checkIn,
+            'check_out' => $checkOut,
             'adults' => 2,
             'children' => 0,
+            'rooms' => 1,
         ]
     );
 
     $response->assertOk()
         ->assertJsonPath('success', true)
-        ->assertJsonPath('data.total_room_types', 1);
+        ->assertJsonPath('data.total_room_types', 1)
+        ->assertJsonPath('data.search.rooms', 1);
 });

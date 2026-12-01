@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Http\Requests\Availability\SearchAvailabilityRequest;
 use App\Services\ApiResponse;
 use App\Services\AvailabilityService;
@@ -23,6 +22,7 @@ class AvailabilityController extends Controller
             checkOut: $data['check_out'],
             adults: (int) $data['adults'],
             children: (int) ($data['children'] ?? 0),
+            rooms: (int) $data['rooms'],
         );
 
         return ApiResponse::success(

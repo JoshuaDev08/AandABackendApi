@@ -51,6 +51,12 @@ class SearchAvailabilityRequest extends FormRequest
                 'min:0',
                 'max:30',
             ],
+            'rooms' => [
+                'required',
+                'integer',
+                'min:1',
+                'max:30',
+            ],
         ];
     }
 }

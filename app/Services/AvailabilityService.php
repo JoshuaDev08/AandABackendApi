@@ -22,7 +22,8 @@ class AvailabilityService
         string $checkIn,
         string $checkOut,
         int $adults,
-        int $children = 0
+        int $children = 0,
+        int $rooms = 1
     ): array {
         $start = CarbonImmutable::parse($checkIn);
         $end = CarbonImmutable::parse($checkOut);
@@ -43,9 +44,6 @@ class AvailabilityService
 
         $roomTypes = RoomType::query()
             ->where('is_active', true)
-            ->where('max_adults', '>=', $adults)
-            ->where('max_children', '>=', $children)
-            ->where('max_occupancy', '>=', $adults + $children)
             ->whereHas('property', function ($query) use ($locationId) {
                 $query
                     ->where('location_id', $locationId)
@@ -99,9 +97,14 @@ class AvailabilityService
         $results = [];
 
         foreach ($roomTypes as $roomType) {
+            $fitsGuests =
+                $roomType->max_adults * $rooms >= $adults
+                && $roomType->max_children * $rooms >= $children
+                && $roomType->max_occupancy * $rooms >= $adults + $children;
+
             $availableCount = $roomType->rooms->count();
 
-            if ($availableCount === 0) {
+            if (!$fitsGuests || $availableCount < $rooms) {
                 continue;
             }
 
@@ -149,6 +152,7 @@ class AvailabilityService
                 'nights' => $nights,
                 'adults' => $adults,
                 'children' => $children,
+                'rooms' => $rooms,
             ],
             'results' => $results,
             'total_room_types' => count($results),
