@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
             RoomTypeSeeder::class,
             AmenitySeeder::class,
             AttractionSeeder::class,
+            AdminAccessSeeder::class,
         ]);
     }
 }

@@ -19,8 +19,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // Sanctum SPA cookie middleware will be enabled
-        // when we implement first-party React authentication.
+        $middleware->statefulApi();
+        $middleware->alias([
+            'admin' => \App\Http\Middleware\EnsureAdminUser::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
 

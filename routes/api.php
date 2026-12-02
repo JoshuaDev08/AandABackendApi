@@ -10,6 +10,10 @@ use App\Http\Controllers\Api\V1\PricingController;
 use App\Http\Controllers\Api\V1\AvailabilityController;
 use App\Http\Controllers\Api\V1\AttractionController;
 use App\Http\Controllers\Api\V1\BookingController;
+use App\Http\Controllers\Api\V1\Admin\AuthController as AdminAuthController;
+use App\Http\Controllers\Api\V1\Admin\BookingController as AdminBookingController;
+use App\Http\Controllers\Api\V1\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Api\V1\Admin\StaffController as AdminStaffController;
 
 Route::get('/health', [HealthController::class, 'index']);
 
@@ -48,6 +52,31 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/user', fn(Request $request) => $request->user());
+    });
+
+    Route::prefix('admin')->name('admin.')->group(function () {
+        Route::post('/login', [AdminAuthController::class, 'login'])
+            ->middleware('throttle:5,1')
+            ->name('login');
+
+        Route::middleware(['auth:sanctum', 'admin'])->group(function () {
+            Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');
+            Route::get('/me', [AdminAuthController::class, 'me'])->name('me');
+            Route::get('/locations', [AdminDashboardController::class, 'locations'])
+                ->middleware('can:locations.view')->name('locations');
+            Route::get('/dashboard', [AdminDashboardController::class, 'index'])
+                ->middleware('can:admin.dashboard.view')->name('dashboard');
+            Route::get('/bookings', [AdminBookingController::class, 'index'])
+                ->middleware('can:bookings.view')->name('bookings.index');
+            Route::get('/roles', [AdminStaffController::class, 'roles'])
+                ->middleware('can:users.manage')->name('roles');
+            Route::get('/staff', [AdminStaffController::class, 'index'])
+                ->middleware('can:users.manage')->name('staff.index');
+            Route::post('/staff', [AdminStaffController::class, 'store'])
+                ->middleware('can:users.manage')->name('staff.store');
+            Route::patch('/staff/{staff}', [AdminStaffController::class, 'update'])
+                ->middleware('can:users.manage')->name('staff.update');
+        });
     });
 
     Route::get('/attractions', [
