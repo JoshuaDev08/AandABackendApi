@@ -59,10 +59,13 @@ beforeEach(function () {
         'is_active' => true,
     ]);
 
+    $this->checkIn = now()->addDays(10)->toDateString();
+    $this->checkOut = now()->addDays(12)->toDateString();
+
     $this->payload = [
         'location_id' => $location->id,
-        'check_in' => '2026-11-05',
-        'check_out' => '2026-11-08',
+        'check_in' => $this->checkIn,
+        'check_out' => $this->checkOut,
         'primary_guest' => [
             'first_name' => 'Test',
             'last_name' => 'Guest',
@@ -87,8 +90,11 @@ it('prevents overlapping reservations', function () {
 
     $second = $this->payload;
 
-    $second['check_in'] = '2026-11-06';
-    $second['check_out'] = '2026-11-09';
+    $this->checkIn = now()->addDays(10)->toDateString();
+    $this->checkOut = now()->addDays(12)->toDateString();
+
+    $second['check_in'] =  $this->checkIn;
+    $second['check_out'] =  $this->checkOut;
 
     expect(fn() => $service->create($second))
         ->toThrow(ValidationException::class);
@@ -103,8 +109,11 @@ it('allows check-in on a previous checkout date', function () {
 
     $second = $this->payload;
 
-    $second['check_in'] = '2026-11-08';
-    $second['check_out'] = '2026-11-10';
+    $this->checkIn = now()->addDays(10)->toDateString();
+    $this->checkOut = now()->addDays(12)->toDateString();
+
+    $second['check_in'] =  $this->checkIn;
+    $second['check_out'] =  $this->checkOut;
 
     $nextBooking = $service->create($second);
 
@@ -113,10 +122,14 @@ it('allows check-in on a previous checkout date', function () {
 });
 
 it('rejects scheduled room blocks', function () {
+
+    $this->start_date = now()->addDays(10)->toDateString();
+    $this->end_date = now()->addDays(12)->toDateString();
+
     RoomAvailability::create([
         'room_id' => $this->room->id,
-        'start_date' => '2026-11-06',
-        'end_date' => '2026-11-07',
+        'start_date' => $this->start_date,
+        'end_date' => $this->end_date,
         'status' => 'blocked',
     ]);
 

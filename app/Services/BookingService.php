@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Validator;
+use App\Enums\RoomStatus;
+use App\Models\RoomType;
 
 class BookingService
 {
@@ -55,15 +57,16 @@ class BookingService
                 'max:30',
             ],
 
-            'rooms' => ['required', 'array', 'min:1'],
-            'rooms.*.room_id' => [
+            'room_type_id' => ['required', 'integer', 'exists:room_types,id'],
+            'room_count' => ['required', 'integer', 'min:1', 'max:10'],
+            'room_guests' => [
                 'required',
-                'integer',
-                'exists:rooms,id',
-                'distinct',
+                'array',
+                'min:1',
+                'size:' . ($data['room_count'] ?? 0),
             ],
-            'rooms.*.adults' => ['required', 'integer', 'min:1'],
-            'rooms.*.children' => ['sometimes', 'integer', 'min:0'],
+            'room_guests.*.adults' => ['required', 'integer', 'min:1', 'max:30'],
+            'room_guests.*.children' => ['sometimes', 'integer', 'min:0', 'max:30'],
 
             'special_requests' => ['nullable', 'string', 'max:2000'],
         ])->validate();
@@ -80,39 +83,53 @@ class BookingService
                 ->where('is_active', true)
                 ->firstOrFail();
 
-            $selectedRooms = collect($data['rooms']);
+            $roomType = RoomType::query()
+                ->whereKey($data['room_type_id'])
+                ->where('is_active', true)
+                ->whereHas('property', fn($query) => $query
+                    ->where('location_id', $location->id)
+                    ->where('is_active', true))
+                ->first();
 
-            if (
-                $selectedRooms->isEmpty()
-                || $selectedRooms->pluck('room_id')->unique()->count()
-                !== $selectedRooms->count()
-            ) {
+            if (! $roomType) {
                 throw ValidationException::withMessages([
-                    'rooms' => ['Select one or more unique rooms.'],
+                    'room_type_id' => ['The selected room type is not available at this location.'],
                 ]);
             }
 
-            $roomIds = $selectedRooms->pluck('room_id')->all();
+            $availableRooms = Room::query()
+                ->with('roomType.property')
+                ->where('room_type_id', $roomType->id)
+                ->where('status', RoomStatus::AVAILABLE->value)
+                ->whereDoesntHave('availabilities', fn($query) => $query
+                    ->where('start_date', '<', $data['check_out'])
+                    ->where('end_date', '>', $data['check_in'])
+                    ->whereIn('status', ['reserved', 'occupied', 'blocked', 'maintenance']))
+                ->whereDoesntHave('bookingRooms', fn($query) => $query
+                    ->whereHas('booking', fn($booking) => $booking
+                        ->whereIn('status', BookingStatus::holdingInventory())
+                        ->where('check_in', '<', $data['check_out'])
+                        ->where('check_out', '>', $data['check_in'])))
+                ->orderBy('id')
+                ->limit((int) $data['room_count'])
+                ->lockForUpdate()
+                ->get();
 
-            $rooms = collect();
-
-            foreach (collect($roomIds)->unique()->sort()->values() as $roomId) {
-                $lockedRoom = Room::query()
-                    ->whereKey($roomId)
-                    ->lockForUpdate()
-                    ->first();
-
-                if (!$lockedRoom) {
-                    throw ValidationException::withMessages([
-                        'rooms' => ['A selected room does not exist.'],
-                    ]);
-                }
-
-                $lockedRoom->load('roomType.property');
-
-                $rooms->put($lockedRoom->id, $lockedRoom);
+            if ($availableRooms->count() < (int) $data['room_count']) {
+                throw ValidationException::withMessages([
+                    'room_count' => ['There are not enough rooms available for these dates.'],
+                ]);
             }
 
+            $selectedRooms = collect($data['room_guests'])
+                ->values()
+                ->map(fn(array $guests, int $index) => [
+                    'room_id' => $availableRooms[$index]->id,
+                    'adults' => (int) $guests['adults'],
+                    'children' => (int) ($guests['children'] ?? 0),
+                ]);
+
+            $rooms = $availableRooms->keyBy('id');
 
             $totalAdults = 0;
             $totalChildren = 0;

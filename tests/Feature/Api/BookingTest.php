@@ -14,6 +14,7 @@ use App\Services\BookingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Carbon\CarbonImmutable;
 
 uses(RefreshDatabase::class);
 
@@ -45,7 +46,8 @@ beforeEach(function () {
         'is_active' => true,
     ]);
 
-    // 4. Create TWO physical rooms under the same room type.
+
+    // 4. Create the physical rooms used by the booking tests.
     $this->room1 = Room::factory()->create([
         'room_type_id' => $this->roomType->id,
         'room_number' => '101',
@@ -55,7 +57,6 @@ beforeEach(function () {
         'room_type_id' => $this->roomType->id,
         'room_number' => '102',
     ]);
-
     // 5. Create a pricing plan.
     $plan = RatePlan::create([
         'room_type_id' => $this->roomType->id,
@@ -72,11 +73,14 @@ beforeEach(function () {
         'is_active' => true,
     ]);
 
+    $this->checkIn = now()->addDays(10)->toDateString();
+    $this->checkOut = now()->addDays(12)->toDateString();
+
     // 6. Define the booking request payload.
     $this->payload = [
         'location_id' => $this->location->id,
-        'check_in' => '2026-11-02',
-        'check_out' => '2026-11-04',
+        'check_in' => $this->checkIn,
+        'check_out' => $this->checkOut,
 
         'primary_guest' => [
             'first_name' => 'Test',
@@ -91,17 +95,11 @@ beforeEach(function () {
             ],
         ],
 
-        'rooms' => [
-            [
-                'room_id' => $this->room1->id,
-                'adults' => 2,
-                'children' => 0,
-            ],
-            [
-                'room_id' => $this->room2->id,
-                'adults' => 1,
-                'children' => 0,
-            ],
+        'room_type_id' => $this->roomType->id,
+        'room_count' => 2,
+        'room_guests' => [
+            ['adults' => 2, 'children' => 0],
+            ['adults' => 1, 'children' => 0],
         ],
     ];
 });
@@ -205,8 +203,10 @@ it('generates unique booking references', function () {
 
     $secondPayload = $this->payload;
 
-    $secondPayload['check_in'] = '2026-11-04';
-    $secondPayload['check_out'] = '2026-11-06';
+    $secondCheckIn = CarbonImmutable::parse($this->payload['check_out']);
+
+    $secondPayload['check_in'] = $secondCheckIn->toDateString();
+    $secondPayload['check_out'] = $secondCheckIn->addDays(2)->toDateString();
 
     $second = app(BookingService::class)
         ->create($secondPayload);
@@ -215,6 +215,17 @@ it('generates unique booking references', function () {
         ->not->toBe($second->reference);
 
     expect(Booking::count())->toBe(2);
+});
+it('creates an unpaid booking through the API', function () {
+    $response = $this->postJson('/api/v1/bookings', $this->payload);
+
+    $response
+        ->assertCreated()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('data.status', 'pending')
+        ->assertJsonPath('data.payment_status', 'unpaid');
+
+    expect($response->json('data.reference'))->toStartWith('AA-');
 });
 
 it('rolls back if a selected room belongs to another location', function () {
@@ -234,30 +245,19 @@ it('rolls back if a selected room belongs to another location', function () {
         'is_active' => true,
     ]);
 
-    $otherRoom = Room::factory()->create([
-        'room_type_id' => $otherType->id,
-    ]);
-
     $invalid = $this->payload;
-
-    $invalid['rooms'][1]['room_id'] = $otherRoom->id;
+    $invalid['room_type_id'] = $otherType->id;
 
     expect(fn() => app(BookingService::class)->create($invalid))
         ->toThrow(ValidationException::class);
 
-    expect(Booking::count())
-        ->toBe(0)
-
-        ->and(Guest::count())
-        ->toBe(0);
+    expect(Booking::count())->toBe(0)
+        ->and(Guest::count())->toBe(0);
 });
 
-it('rejects duplicate physical rooms in one booking', function () {
-
+it('rejects room count that does not match guest allocations', function () {
     $invalid = $this->payload;
-
-    $invalid['rooms'][1]['room_id'] =
-        $invalid['rooms'][0]['room_id'];
+    $invalid['room_count'] = 1; // room_guests still has two entries
 
     expect(fn() => app(BookingService::class)->create($invalid))
         ->toThrow(ValidationException::class);

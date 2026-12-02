@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\LocationMediaController;
 use App\Http\Controllers\Api\V1\PricingController;
 use App\Http\Controllers\Api\V1\AvailabilityController;
 use App\Http\Controllers\Api\V1\AttractionController;
+use App\Http\Controllers\Api\V1\BookingController;
 
 Route::get('/health', [HealthController::class, 'index']);
 
@@ -79,4 +80,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             [LocationMediaController::class, 'destroy']
         )->name('admin.locations.image.destroy');
     });
+
+    //Booking
+    Route::post('/bookings', [BookingController::class, 'store'])
+        ->middleware('throttle:10,1')
+        ->name('bookings.store');
 });
