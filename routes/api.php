@@ -10,9 +10,13 @@ use App\Http\Controllers\Api\V1\PricingController;
 use App\Http\Controllers\Api\V1\AvailabilityController;
 use App\Http\Controllers\Api\V1\AttractionController;
 use App\Http\Controllers\Api\V1\BookingController;
+use App\Http\Controllers\Api\V1\BookingPaymentController;
+use App\Http\Controllers\Api\V1\BookingPaymentAccessController;
+use App\Http\Controllers\Api\V1\PayMongoWebhookController;
 use App\Http\Controllers\Api\V1\Admin\AuthController as AdminAuthController;
 use App\Http\Controllers\Api\V1\Admin\BookingController as AdminBookingController;
 use App\Http\Controllers\Api\V1\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Api\V1\Admin\PaymentController as AdminPaymentController;
 use App\Http\Controllers\Api\V1\Admin\StaffController as AdminStaffController;
 
 Route::get('/health', [HealthController::class, 'index']);
@@ -68,6 +72,16 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
                 ->middleware('can:admin.dashboard.view')->name('dashboard');
             Route::get('/bookings', [AdminBookingController::class, 'index'])
                 ->middleware('can:bookings.view')->name('bookings.index');
+            Route::get('/bookings/{booking}/payments', [AdminPaymentController::class, 'index'])
+                ->middleware('can:payments.view')->name('bookings.payments');
+            Route::post('/payments/{payment}/review', [AdminPaymentController::class, 'review'])
+                ->middleware('can:payments.review')->name('payments.review');
+            Route::get('/payment-proofs/{proof}', [AdminPaymentController::class, 'proof'])
+                ->middleware('can:payments.view')->name('payments.proof');
+            Route::post('/payments/{payment}/refunds', [AdminPaymentController::class, 'refund'])
+                ->middleware('can:payments.refund')->name('payments.refunds.store');
+            Route::patch('/refunds/{refund}', [AdminPaymentController::class, 'processRefund'])
+                ->middleware('can:payments.refund')->name('refunds.process');
             Route::get('/roles', [AdminStaffController::class, 'roles'])
                 ->middleware('can:users.manage')->name('roles');
             Route::get('/staff', [AdminStaffController::class, 'index'])
@@ -108,6 +122,25 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             '/locations/{location:slug}/featured-image',
             [LocationMediaController::class, 'destroy']
         )->name('admin.locations.image.destroy');
+    });
+
+    Route::post('/webhooks/paymongo', PayMongoWebhookController::class)
+        ->middleware('throttle:120,1')->name('webhooks.paymongo');
+
+    Route::post('/bookings/{booking:reference}/payment-access-code', [BookingPaymentAccessController::class, 'sendCode'])
+        ->middleware('throttle:3,1')->name('bookings.payment-access-code');
+    Route::post('/bookings/{booking:reference}/payment-access-code/verify', [BookingPaymentAccessController::class, 'verifyCode'])
+        ->middleware('throttle:5,1')->name('bookings.payment-access-code.verify');
+
+    Route::middleware('booking-payment-access')->group(function () {
+        Route::get('/bookings/{booking:reference}/payments', [BookingPaymentController::class, 'index'])
+            ->middleware('throttle:30,1')->name('bookings.payments.index');
+        Route::post('/bookings/{booking:reference}/payments', [BookingPaymentController::class, 'store'])
+            ->middleware('throttle:10,1')->name('bookings.payments.store');
+        Route::post('/bookings/{booking:reference}/payments/{payment}/proof', [BookingPaymentController::class, 'uploadProof'])
+            ->middleware('throttle:10,1')->name('bookings.payments.proof.store');
+        Route::get('/bookings/{booking:reference}/payments/{payment}/proof', [BookingPaymentController::class, 'showProof'])
+            ->middleware('throttle:30,1')->name('bookings.payments.proof.show');
     });
 
     //Booking

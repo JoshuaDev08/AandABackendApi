@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use App\Services\PaymentService;
 
 class BookingResource extends JsonResource
 {
@@ -29,6 +30,7 @@ class BookingResource extends JsonResource
 
             'status' => $this->status->value,
             'payment_status' => $this->payment_status->value,
+            'payment_summary' => app(PaymentService::class)->summary($this->resource),
 
             'currency' => $this->currency,
             'subtotal' => $this->subtotal,

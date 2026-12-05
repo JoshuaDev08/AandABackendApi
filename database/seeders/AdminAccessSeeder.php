@@ -18,6 +18,8 @@ class AdminAccessSeeder extends Seeder
             'bookings.update' => 'Update bookings',
             'locations.view' => 'View assigned locations',
             'payments.view' => 'View payment records',
+            'payments.review' => 'Review manual payment submissions',
+            'payments.refund' => 'Create and process refunds',
             'users.manage' => 'Manage staff accounts',
             'content.manage' => 'Manage resort content',
             'events.manage' => 'Manage events',
@@ -31,9 +33,9 @@ class AdminAccessSeeder extends Seeder
         $rolePermissions = [
             'super_admin' => array_keys($permissions),
             'admin' => array_keys($permissions),
-            'reservation' => ['admin.dashboard.view', 'bookings.view', 'bookings.update', 'locations.view'],
-            'front_desk' => ['admin.dashboard.view', 'bookings.view', 'bookings.update', 'locations.view'],
-            'accounting' => ['admin.dashboard.view', 'bookings.view', 'payments.view', 'locations.view'],
+            'reservation' => ['admin.dashboard.view', 'bookings.view', 'bookings.update', 'locations.view', 'payments.view', 'payments.review'],
+            'front_desk' => ['admin.dashboard.view', 'bookings.view', 'bookings.update', 'locations.view', 'payments.view', 'payments.review'],
+            'accounting' => ['admin.dashboard.view', 'bookings.view', 'payments.view', 'payments.refund', 'locations.view'],
             'content_manager' => ['admin.dashboard.view', 'locations.view', 'content.manage', 'manage-media'],
             'event_manager' => ['admin.dashboard.view', 'locations.view', 'events.manage'],
         ];

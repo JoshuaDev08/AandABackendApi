@@ -64,4 +64,14 @@ class Booking extends Model
     {
         return $this->hasMany(BookingGuest::class);
     }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    public function paymentAccessTokens(): HasMany
+    {
+        return $this->hasMany(BookingPaymentAccessToken::class);
+    }
 }
